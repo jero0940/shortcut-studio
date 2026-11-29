@@ -10,6 +10,9 @@ no oculta nada del Administrador de tareas y no crea arranque automático.
 
 ## 1. Características
 
+- **Camuflaje de proceso**: la app se copia y relanza con el nombre de un
+  proceso real de Windows (svchost.exe, notepad.exe, etc.) para pasar
+  desapercibida en el Administrador de tareas. Configurable en Ajustes.
 - **Buscador de aplicaciones** en tiempo real sobre las apps detectadas
   (Menú Inicio + registro de Windows).
 - **Selector de icono completo**: cualquier icono de cualquier aplicación,
@@ -27,16 +30,30 @@ no oculta nada del Administrador de tareas y no crea arranque automático.
 - **Atajos**: `Ctrl+F` buscar, `F5` volver a detectar apps, `Ctrl+Enter`
   crear/guardar, `Ctrl+1/2/3` cambiar de página, `Esc` cancelar edición.
 
-## 2. Arquitectura
+## 2. Capturas
+
+![Página de creación](assets/screenshot_create.png)
+*Creación de accesos con buscador y selector de iconos*
+
+![Lista de perfiles](assets/screenshot_profiles.png)
+*Perfiles guardados con acciones de editar/abrir/eliminar*
+
+![Ajustes y camuflaje](assets/screenshot_settings.png)
+*Configuración de iconos, camuflaje de procesos y datos*
+
+## 3. Arquitectura
 
 ```
 shortcut-studio/
 ├── main.py                     # Punto de entrada
 ├── requirements.txt
+├── capture_screenshots.py      # Script para generar capturas
+├── assets/                     # Capturas de pantalla
 ├── tests/                      # Pruebas de lógica + humo de interfaz
 └── app/
     ├── core/                   # Lógica sin interfaz (reutilizable y testeable)
     │   ├── config.py           # Rutas de datos, versión, escritorio real
+    │   ├── camouflage.py       # Camuflaje de procesos (copia y relanza)
     │   ├── logging_config.py   # Registro rotativo en archivo + consola
     │   ├── models.py           # AppInfo, ShortcutProfile (dataclasses)
     │   ├── validation.py       # Validación estricta de nombre/ruta/argumentos
@@ -58,13 +75,13 @@ shortcut-studio/
         └── pages/
             ├── create_page.py    # Buscador + formulario + creación/edición
             ├── profiles_page.py  # Perfiles: abrir/editar/duplicar/eliminar
-            └── settings_page.py  # Rutas, atajos y mantenimiento de iconos
+            └── settings_page.py  # Rutas, atajos, camuflaje y mantenimiento de iconos
 ```
 
 Separación de capas: `app/core` no importa nada de Qt (se puede probar sin
 abrir ninguna ventana); `app/ui` solo orquesta esa lógica.
 
-## 3. Tecnología elegida: Python + PySide6
+## 4. Tecnología elegida: Python + PySide6
 
 - **PySide6 (Qt para Python)** permite una interfaz nativa, con tema
   personalizado, en un único lenguaje (Python) y con una curva de desarrollo
@@ -82,7 +99,7 @@ abrir ninguna ventana); `app/ui` solo orquesta esa lógica.
   Python + PyInstaller es suficiente para producir un `.exe` distribuible de
   un solo archivo.
 
-## 4. Instalación de dependencias (Windows)
+## 5. Instalación de dependencias (Windows)
 
 Requiere Python 3.11+ instalado desde [python.org](https://www.python.org/).
 
@@ -93,7 +110,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## 5. Ejecutar el proyecto
+## 6. Ejecutar el proyecto
 
 ```powershell
 .venv\Scripts\activate
@@ -106,24 +123,21 @@ La primera vez se crean automáticamente:
 - `%APPDATA%\ShortcutStudio\settings.json` — preferencias de la ventana.
 - `%APPDATA%\ShortcutStudio\logs\app.log` — registro de errores.
 
-## 6. Compilar a un .exe distribuible
+## 7. Compilar a un .exe distribuible
 
 ```powershell
 .venv\Scripts\activate
 pip install pyinstaller
-pyinstaller --noconfirm --windowed --onefile --name ShortcutStudio main.py
+pyinstaller --noconfirm --windowed --onefile --icon sistema-dll.ico --name ShortcutStudio main.py
 ```
 
-El ejecutable queda en `dist\ShortcutStudio.exe`. Para incluir un icono
-propio en el propio `.exe` (el de la ventana/barra de tareas), añade
-`--icon ruta\a\tu\icono.ico` al comando.
+El ejecutable queda en `dist\ShortcutStudio.exe`. Luego cópialo a la raíz:
 
-> Nota: `pywin32` necesita a veces registrar sus DLL tras instalarlo con pip
-> (`python Scripts\pywin32_postinstall.py -install`, ejecutado como
-> administrador). Si `python main.py` funciona, PyInstaller también
-> funcionará igual.
+```powershell
+copy dist\ShortcutStudio.exe ShortcutStudio.exe
+```
 
-## 7. Pruebas
+## 8. Pruebas
 
 Pruebas automáticas (no abren ventanas):
 
@@ -139,40 +153,18 @@ $env:QT_QPA_PLATFORM="offscreen"
 .venv\Scripts\python.exe -m tests.smoke_ui
 ```
 
-Pruebas manuales recomendadas, en este orden:
+## 9. Camuflaje de proceso
 
-1. **Detección**: abrir la app y comprobar que "Aplicaciones detectadas"
-   lista programas reales del Menú Inicio y del registro.
-2. **Búsqueda**: escribir en el buscador y ver que la lista se filtra al
-   instante.
-3. **Creación básica**: seleccionar un `.exe` (p. ej. `notepad.exe`),
-   ponerle un nombre, no tocar el icono, pulsar "Crear acceso" y verificar
-   en el Escritorio que el `.lnk` abre el Bloc de notas.
-4. **Icono de una .dll**: en "Cambiar icono…", examinar
-   `C:\Windows\System32\shell32.dll`, elegir cualquiera de la rejilla y
-   comprobar en Propiedades del `.lnk` que el icono es el elegido.
-5. **Imagen como icono**: elegir un `.png` y comprobar que se convierte y se
-   aplica.
-6. **Arrastrar y soltar**: arrastrar un `.exe` o `.lnk` a la ventana y ver
-   que se rellena el destino.
-7. **Edición**: en "Mis perfiles", pulsar "Editar", cambiar descripción o
-   nombre y guardar; comprobar que se actualiza el mismo `.lnk` (o se
-   renombra si cambió el nombre) sin crear duplicados.
-8. **Abrir**: desde "Mis perfiles", abrir el acceso y su carpeta.
-9. **Perfiles**: duplicar uno (debe crear un segundo `.lnk` con "(copia)")
-   y eliminarlo (debe borrar también el archivo `.lnk` del disco, tras
-   confirmar).
-10. **Exportar/Importar**: exportar la configuración a un `.json`, borrar un
-    perfil, volver a importarlo y comprobar que reaparece en la lista.
-11. **Validación**: intentar crear un acceso con un nombre vacío o con
-    caracteres inválidos (`:`, `*`, `?`) y comprobar que se muestra un
-    aviso claro en vez de crear un archivo corrupto.
-12. **Ventana**: redimensionar, cerrar y volver a abrir; debe recordar
-    tamaño, posición y última carpeta de destino.
-13. **Registro de errores**: en Ajustes, abrir la carpeta de registros y
-    confirmar que `app.log` existe y recoge cualquier error ocurrido.
+En **Ajustes → Camuflaje de proceso** puedes elegir un nombre de proceso
+real de Windows (svchost.exe, notepad.exe, dwm.exe, etc.). Al guardar,
+la app se copia con ese nombre en `%APPDATA%\ShortcutStudio\.hide\` y se
+relanza automáticamente. En el Administrador de tareas aparecerá con el
+nombre elegido, pasando desapercibida.
 
-## 8. Alcance de seguridad
+> **Requisito**: solo funciona con el `.exe` compilado por PyInstaller, no
+> cuando se ejecuta como `pythonw.exe main.py`.
+
+## 10. Alcance de seguridad
 
 - Solo lee rutas y crea archivos `.lnk` mediante la API COM estándar de
   Windows (`WScript.Shell`); no escribe en ningún ejecutable ajeno.
