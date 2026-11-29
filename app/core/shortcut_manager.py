@@ -5,6 +5,8 @@ solo escribe un archivo .lnk que apunta al programa elegido por el usuario,
 con el nombre, icono, descripción y argumentos que éste configure.
 """
 import logging
+import os
+import subprocess
 from pathlib import Path
 
 from win32com.client import Dispatch
@@ -49,6 +51,7 @@ def unique_lnk_path(directory: str | Path, name: str) -> Path:
 
 
 def create_shortcut(p: ShortcutProfile, lnk_path: str | Path) -> str:
+    """Crea o sobrescribe un .lnk con los datos del perfil."""
     target = effective_target(p.target)
     sc = _shell().CreateShortCut(str(lnk_path))
     sc.TargetPath = target
@@ -67,3 +70,26 @@ def delete_shortcut(lnk_path: str | Path) -> None:
     if p.is_file():
         p.unlink()
         log.info("Acceso eliminado: %s", p)
+
+
+def shortcut_exists(lnk_path: str | Path) -> bool:
+    return bool(lnk_path) and Path(lnk_path).is_file()
+
+
+def open_shortcut(lnk_path: str | Path) -> None:
+    """Abre el acceso como lo haría el Explorador (doble clic)."""
+    p = Path(lnk_path)
+    if not p.is_file():
+        raise ValidationError("El archivo del acceso ya no existe.")
+    os.startfile(str(p))  # noqa: S606 - el usuario ha pedido abrir su propio .lnk
+
+
+def reveal_in_explorer(path: str | Path) -> None:
+    """Abre el Explorador con el archivo seleccionado."""
+    p = Path(path)
+    if p.is_file():
+        subprocess.Popen(["explorer", "/select,", str(p)])
+    elif p.is_dir():
+        os.startfile(str(p))  # noqa: S606
+    else:
+        raise ValidationError("La carpeta o el archivo ya no existe.")

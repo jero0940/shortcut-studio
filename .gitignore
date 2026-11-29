@@ -1,0 +1,20 @@
+# Entorno virtual y caché de Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Compilación
+build/
+dist/
+*.spec
+
+# Ejecutable generado (se publica en Releases / artefactos, no en el repo)
+ShortcutStudio.exe
+
+# Editores
+.vscode/
+.idea/
+
+# Sistema
+Thumbs.db
+desktop.ini

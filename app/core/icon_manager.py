@@ -1,4 +1,4 @@
-"""Gestión de iconos: biblioteca integrada y conversión imagen → .ico."""
+"""Gestión de iconos: biblioteca integrada (blanco y negro) y conversión imagen → .ico."""
 import logging
 import math
 from pathlib import Path
@@ -9,63 +9,68 @@ log = logging.getLogger(__name__)
 ICO_SIZES = [(16, 16), (24, 24), (32, 32), (48, 48),
              (64, 64), (128, 128), (256, 256)]
 
-BG = (43, 50, 68, 255)
-BLUE = (110, 168, 254, 255)
-GREEN = (87, 199, 163, 255)
-AMBER = (224, 175, 104, 255)
-LIGHT = (230, 233, 239, 255)
-DARK = (28, 31, 39, 255)
+BLACK = (17, 17, 17, 255)
+GRAY = (120, 120, 120, 255)
+WHITE = (255, 255, 255, 255)
 
 
 def _canvas():
     img = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([8, 8, 248, 248], radius=52, fill=BG)
     return img, d
 
 
 def _icon_gear():
     img, d = _canvas()
-    d.ellipse([70, 70, 186, 186], outline=BLUE, width=26)
+    d.ellipse([64, 64, 192, 192], outline=BLACK, width=20)
     for a in range(0, 360, 45):
-        x = 128 + 92 * math.cos(math.radians(a))
-        y = 128 + 92 * math.sin(math.radians(a))
-        d.ellipse([x - 19, y - 19, x + 19, y + 19], fill=BLUE)
-    d.ellipse([112, 112, 144, 144], fill=BLUE)
+        x = 128 + 96 * math.cos(math.radians(a))
+        y = 128 + 96 * math.sin(math.radians(a))
+        d.ellipse([x - 18, y - 18, x + 18, y + 18], fill=BLACK)
+    d.ellipse([106, 106, 150, 150], outline=BLACK, width=16)
     return img
 
 
 def _icon_update():
     img, d = _canvas()
-    d.arc([56, 56, 200, 200], start=210, end=340, fill=GREEN, width=22)
-    d.polygon([(196, 78), (216, 118), (172, 116)], fill=GREEN)
-    d.arc([56, 56, 200, 200], start=30, end=160, fill=GREEN, width=22)
-    d.polygon([(60, 178), (40, 138), (84, 140)], fill=GREEN)
+    d.arc([52, 52, 204, 204], start=205, end=345, fill=BLACK, width=18)
+    d.polygon([(196, 70), (222, 116), (170, 114)], fill=BLACK)
+    d.arc([52, 52, 204, 204], start=25, end=165, fill=BLACK, width=18)
+    d.polygon([(60, 186), (34, 140), (86, 142)], fill=BLACK)
     return img
 
 
 def _icon_terminal():
     img, d = _canvas()
-    d.rounded_rectangle([44, 60, 212, 196], radius=18, outline=AMBER, width=14)
-    d.line([(76, 102), (108, 128), (76, 154)], fill=AMBER, width=14, joint="curve")
-    d.line([(126, 158), (172, 158)], fill=AMBER, width=14)
+    d.rounded_rectangle([36, 56, 220, 200], radius=18, outline=BLACK, width=14)
+    d.line([(72, 100), (108, 128), (72, 156)], fill=BLACK, width=14, joint="curve")
+    d.line([(130, 158), (182, 158)], fill=BLACK, width=14)
     return img
 
 
 def _icon_document():
     img, d = _canvas()
-    d.polygon([(76, 44), (158, 44), (192, 80), (192, 212), (76, 212)], fill=LIGHT)
-    d.polygon([(158, 44), (158, 80), (192, 80)], fill=(170, 178, 195, 255))
-    for y in (112, 140, 168):
-        d.line([(96, y), (172, y)], fill=DARK, width=10)
+    d.polygon([(68, 36), (156, 36), (196, 76), (196, 220), (68, 220)],
+              outline=BLACK, width=12)
+    d.line([(156, 36), (156, 76), (196, 76)], fill=BLACK, width=12)
+    for y in (116, 146, 176):
+        d.line([(92, y), (172, y)], fill=BLACK, width=12)
     return img
 
 
 def _icon_shield():
     img, d = _canvas()
-    d.polygon([(128, 38), (202, 70), (192, 152), (128, 218),
-               (64, 152), (54, 70)], fill=GREEN)
-    d.line([(94, 124), (120, 152), (166, 100)], fill=DARK, width=16, joint="curve")
+    d.polygon([(128, 34), (204, 68), (194, 152), (128, 222),
+               (62, 152), (52, 68)], outline=BLACK, width=14)
+    d.line([(92, 124), (120, 154), (170, 98)], fill=BLACK, width=16, joint="curve")
+    return img
+
+
+def _icon_folder():
+    img, d = _canvas()
+    d.polygon([(40, 84), (104, 84), (122, 106), (216, 106),
+               (216, 196), (40, 196)], outline=BLACK, width=14)
+    d.line([(40, 106), (216, 106)], fill=BLACK, width=14)
     return img
 
 
@@ -75,6 +80,7 @@ BUILDERS = {
     "herramienta": _icon_terminal,
     "documento": _icon_document,
     "escudo": _icon_shield,
+    "carpeta": _icon_folder,
 }
 
 
@@ -93,16 +99,33 @@ def ensure_builtin_icons(icon_dir: Path) -> list[Path]:
     return paths
 
 
-def convert_image_to_ico(src: str | Path, dest: str | Path) -> Path:
-    img = Image.open(src).convert("RGBA")
+def save_ico(img: Image.Image, dest: str | Path) -> Path:
+    """Guarda una imagen PIL como .ico multi-tamaño, centrada y cuadrada."""
+    img = img.convert("RGBA")
     w, h = img.size
     side = max(w, h)
-    square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    square.paste(img, ((side - w) // 2, (side - h) // 2))
-    square.save(dest, format="ICO", sizes=ICO_SIZES)
+    if w != h:
+        square = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        square.paste(img, ((side - w) // 2, (side - h) // 2))
+        img = square
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    img.save(dest, format="ICO", sizes=ICO_SIZES)
+    return dest
+
+
+def convert_image_to_ico(src: str | Path, dest: str | Path) -> Path:
+    img = Image.open(src).convert("RGBA")
+    save_ico(img, dest)
     log.info("Imagen convertida a icono: %s -> %s", src, dest)
     return Path(dest)
 
 
 def list_library(icon_dir: Path) -> list[Path]:
     return sorted(icon_dir.glob("*.ico"), key=lambda p: p.name.casefold())
+
+
+def icon_for_target(target: str | Path) -> tuple[str, int]:
+    """Icono por defecto de un programa: el primero incrustado en su .exe."""
+    p = Path(target)
+    return (str(p), 0) if p.is_file() else ("", 0)

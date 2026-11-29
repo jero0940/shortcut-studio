@@ -4,10 +4,11 @@ import logging
 
 import pythoncom
 from PySide6.QtWidgets import QApplication, QMessageBox
-from PySide6.QtGui import QIcon, QFont
+from PySide6.QtGui import QFont
 
 from app.core import config, icon_manager
 from app.core.logging_config import setup_logging
+from app.core.settings_store import SettingsStore
 from app.core.storage import ProfileStorage
 from app.ui.theme import DARK_THEME
 from app.ui.main_window import MainWindow
@@ -29,19 +30,25 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName(config.APP_NAME)
     app.setApplicationVersion(config.VERSION)
+    app.setStyle("Fusion")
     app.setFont(QFont("Segoe UI", 10))
     app.setStyleSheet(DARK_THEME)
 
     pythoncom.CoInitialize()
     try:
-        icons = icon_manager.ensure_builtin_icons(config.ICONS_DIR)
-        if icons:
-            app.setWindowIcon(QIcon(str(icons[0])))
+        icon_manager.ensure_builtin_icons(config.ICONS_DIR)
 
+        settings = SettingsStore(config.SETTINGS_FILE)
+        settings.load()
         storage = ProfileStorage(config.PROFILES_FILE)
         storage.load()
 
-        window = MainWindow(storage)
+        from app.ui.widgets.icons import settings_icon
+        app_icon = settings_icon(settings, "app", 64)
+        if not app_icon.isNull():
+            app.setWindowIcon(app_icon)
+
+        window = MainWindow(storage, settings)
         window.show()
         return app.exec()
     finally:

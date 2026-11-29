@@ -4,12 +4,16 @@ import ctypes
 from pathlib import Path
 
 APP_NAME = "ShortcutStudio"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
+
+SYSTEM_ROOT = Path(os.environ.get("SystemRoot", r"C:\Windows"))
+SHELL32_DLL = SYSTEM_ROOT / "System32" / "shell32.dll"
 
 DATA_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / APP_NAME
 ICONS_DIR = DATA_DIR / "icons"
 LOGS_DIR = DATA_DIR / "logs"
 PROFILES_FILE = DATA_DIR / "profiles.json"
+SETTINGS_FILE = DATA_DIR / "settings.json"
 LOG_FILE = LOGS_DIR / "app.log"
 
 
