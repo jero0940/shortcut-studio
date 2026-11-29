@@ -18,3 +18,6 @@ ShortcutStudio.exe
 # Sistema
 Thumbs.db
 desktop.ini
+
+# Logs de error en la raíz (creados al ejecutar desde terminal)
+/err.log

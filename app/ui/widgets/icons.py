@@ -71,7 +71,11 @@ def icon_at(path: str, index: int = 0, size: int = 32) -> QIcon:
 
 
 def ensure_dll_icon(icon_dir: Path | None = None) -> Path:
-    """Crea una sola vez el .ico del icono genérico de un archivo .dll de Windows.
+    """Crea una sola vez el .ico del icono real que Windows asigna a archivos .dll.
+
+    Usa la API nativa SHGetFileInfoW — el mismo mecanismo que el Explorador —
+    para obtener el HICON exacto (engranaje con documentos, shell32.dll índice 91),
+    en vez del genérico que da QFileIconProvider.
 
     Se usa como icono por defecto de la aplicación y de los accesos nuevos.
     """
@@ -85,18 +89,91 @@ def ensure_dll_icon(icon_dir: Path | None = None) -> Path:
         return dest
 
     try:
-        icon = _icon_provider().icon(QFileInfo(str(config.SHELL32_DLL)))
-        pm = icon.pixmap(QSize(256, 256))
-        if pm.isNull():
+        img = _get_dll_hicon_image()
+        if img is None:
             return dest
-        qimg = pm.toImage().convertToFormat(QImage.Format.Format_RGBA8888)
-        img = Image.frombytes(
-            "RGBA", (qimg.width(), qimg.height()), bytes(qimg.constBits()))
         icon_manager.save_ico(img, dest)
         _dll_icon_path = dest
     except (OSError, ValueError):
-        return dest
+        pass
     return dest
+
+
+def _get_dll_hicon_image() -> Image.Image | None:
+    """Extrae el HICON que Windows asigna a los archivos .dll vía SHGetFileInfoW."""
+    import ctypes
+    from ctypes import wintypes
+
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
+
+    class SHFILEINFOW(ctypes.Structure):
+        _fields_ = [
+            ("hIcon", wintypes.HANDLE),
+            ("iIcon", ctypes.c_int),
+            ("dwAttributes", wintypes.DWORD),
+            ("szDisplayName", wintypes.WCHAR * 260),
+            ("szTypeName", wintypes.WCHAR * 80),
+        ]
+
+    SHGFI_ICON = 0x100
+    SHGFI_USEFILEATTRIBUTES = 0x10
+    FILE_ATTRIBUTE_NORMAL = 0x80
+    DI_NORMAL = 0x0003
+    DIB_RGB_COLORS = 0
+
+    shell32.SHGetFileInfoW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD,
+        ctypes.POINTER(SHFILEINFOW), ctypes.c_int, wintypes.UINT,
+    ]
+    shell32.SHGetFileInfoW.restype = wintypes.UINT
+
+    sfi = SHFILEINFOW()
+    r = shell32.SHGetFileInfoW(
+        r".dll", FILE_ATTRIBUTE_NORMAL,
+        ctypes.byref(sfi), ctypes.sizeof(SHFILEINFOW),
+        SHGFI_ICON | SHGFI_USEFILEATTRIBUTES)
+    if not r or not sfi.hIcon:
+        return None
+
+    SZ = 256
+    class BITMAPINFOHEADER(ctypes.Structure):
+        _fields_ = [
+            ("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG),
+            ("biHeight", wintypes.LONG), ("biPlanes", wintypes.WORD),
+            ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
+            ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG),
+            ("biYPelsPerMeter", wintypes.LONG), ("biClrUsed", wintypes.DWORD),
+            ("biClrImportant", wintypes.DWORD),
+        ]
+    class BITMAPINFO(ctypes.Structure):
+        _fields_ = [("bmiHeader", BITMAPINFOHEADER), ("bmiColors", wintypes.DWORD * 3)]
+
+    screen = user32.GetDC(None)
+    mem = gdi32.CreateCompatibleDC(screen)
+    bmi = BITMAPINFO()
+    bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+    bmi.bmiHeader.biWidth = SZ
+    bmi.bmiHeader.biHeight = -SZ
+    bmi.bmiHeader.biPlanes = 1
+    bmi.bmiHeader.biBitCount = 32
+    bmi.bmiHeader.biCompression = 0
+    bits = ctypes.c_void_p()
+    hbmp = gdi32.CreateDIBSection(mem, ctypes.byref(bmi), DIB_RGB_COLORS,
+                                  ctypes.byref(bits), None, 0)
+    img = None
+    if hbmp and bits.value:
+        old = gdi32.SelectObject(mem, hbmp)
+        user32.DrawIconEx(mem, 0, 0, sfi.hIcon, SZ, SZ, 0, None, DI_NORMAL)
+        raw = ctypes.string_at(bits.value, SZ * SZ * 4)
+        img = Image.frombuffer("RGBA", (SZ, SZ), raw, "raw", "BGRA", 0, 1).copy()
+        gdi32.SelectObject(mem, old)
+        gdi32.DeleteObject(hbmp)
+    gdi32.DeleteDC(mem)
+    user32.ReleaseDC(None, screen)
+    user32.DestroyIcon(sfi.hIcon)
+    return img
 
 
 def settings_icon_location(settings, prefix: str) -> tuple[str, int]:

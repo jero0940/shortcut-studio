@@ -22,6 +22,8 @@ DEFAULTS = {
     # Icono que usan los accesos nuevos si no se elige otro.
     "shortcut_icon_path": "",
     "shortcut_icon_index": 0,
+    # Camuflaje de proceso en el Administrador de tareas.
+    "camouflage_name": "",
 }
 
 

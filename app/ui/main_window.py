@@ -53,6 +53,7 @@ class MainWindow(QMainWindow):
         self.profiles_page.notify_error.connect(self.toast.error)
         self.profiles_page.edit_requested.connect(self._edit_profile)
         self.settings_page.icons_changed.connect(self._on_icons_changed)
+        self.settings_page.camouflage_changed.connect(self._on_camouflage_changed)
 
         self._restore_geometry()
         self._install_shortcuts()
@@ -137,6 +138,31 @@ class MainWindow(QMainWindow):
                 app.setWindowIcon(icon)
         self.create_page.refresh_default_icon()
         self.profiles_page.refresh()
+
+    def _on_camouflage_changed(self):
+        """Pregunta al usuario si quiere reiniciar para aplicar el camuflaje."""
+        from PySide6.QtWidgets import QMessageBox
+        name = self.settings.get("camouflage_name", "")
+        if not name:
+            return
+        reply = QMessageBox.question(
+            self, "Camuflaje",
+            f"Para aplicar el camuflaje como «{name}» es necesario reiniciar "
+            f"la aplicación.\n\n¿Quieres reiniciar ahora? La app se copiará con "
+            f"ese nombre y se relanzará automáticamente.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        if reply == QMessageBox.StandardButton.Yes:
+            self._restart_camouflaged()
+
+    def _restart_camouflaged(self):
+        """Escribe los ajustes y relanza la app para aplicar el camuflaje."""
+        from app.core.camouflage import apply_camouflage, is_camouflaged
+        name = self.settings.get("camouflage_name", "")
+        if not name or is_camouflaged(name):
+            return
+        self.settings._save()
+        if apply_camouflage(name):
+            self.close()
 
     # ---------- geometría ----------
     def _restore_geometry(self):

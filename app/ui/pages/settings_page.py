@@ -1,4 +1,4 @@
-"""Página: ajustes, rutas de datos, iconos por defecto, atajos y mantenimiento."""
+"""Página: ajustes, rutas de datos, iconos por defecto, camuflaje, atajos y mantenimiento."""
 import logging
 import os
 import subprocess
@@ -8,10 +8,12 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QPushButton, QFormLayout, QGroupBox,
-    QHBoxLayout, QMessageBox,
+    QHBoxLayout, QMessageBox, QComboBox,
 )
 
 from app.core import config, icon_manager
+from app.core.camouflage import CAMOUFLAGE_NAMES
+from app.core.settings_store import SettingsStore
 from app.ui.dialogs.icon_picker import IconPickerDialog
 from app.ui.widgets.icons import settings_icon, settings_icon_location
 
@@ -20,6 +22,7 @@ log = logging.getLogger(__name__)
 
 class SettingsPage(QWidget):
     icons_changed = Signal()
+    camouflage_changed = Signal()
 
     def __init__(self, settings, apps_provider=None, parent=None):
         super().__init__(parent)
@@ -39,6 +42,36 @@ class SettingsPage(QWidget):
         subtitle.setObjectName("PageSubtitle")
         root.addWidget(title)
         root.addWidget(subtitle)
+
+        # ---- camuflaje ----
+        camo_box = QGroupBox("Camuflaje de proceso")
+        camo_form = QFormLayout(camo_box)
+        camo_form.setSpacing(8)
+
+        camo_hint = QLabel(
+            "Al elegir un nombre, la app se copia con ese nombre y se relanza "
+            "automáticamente. En el Administrador de tareas aparecerá como un proceso "
+            "real de Windows. La copia se guarda en la carpeta de datos de la app.")
+        camo_hint.setObjectName("Hint")
+        camo_hint.setWordWrap(True)
+        camo_form.addRow(camo_hint)
+
+        self.camo_combo = QComboBox()
+        self.camo_combo.addItem("Ninguno (desactivado)", "")
+        for name in sorted(CAMOUFLAGE_NAMES):
+            self.camo_combo.addItem(name, name)
+        current = self.settings.get("camouflage_name", "")
+        idx = self.camo_combo.findData(current)
+        if idx >= 0:
+            self.camo_combo.setCurrentIndex(idx)
+        self.camo_combo.currentIndexChanged.connect(self._on_camouflage_changed)
+        camo_form.addRow("Camuflar como:", self.camo_combo)
+
+        self.camo_status = QLabel("")
+        self.camo_status.setObjectName("Hint")
+        self.camo_status.setWordWrap(True)
+        camo_form.addRow(self.camo_status)
+        root.addWidget(camo_box)
 
         # ---- iconos por defecto ----
         icons_box = QGroupBox("Iconos por defecto")
@@ -108,6 +141,35 @@ class SettingsPage(QWidget):
 
         root.addStretch(1)
         self._refresh_previews()
+        self._refresh_camo_status()
+
+    # ---------- camuflaje ----------
+    def _on_camouflage_changed(self, index: int):
+        name = self.camo_combo.itemData(index) or ""
+        self.settings.set("camouflage_name", name)
+        self._refresh_camo_status()
+        self.camouflage_changed.emit()
+
+    def _refresh_camo_status(self):
+        name = self.settings.get("camouflage_name", "")
+        from app.core.camouflage import is_camouflaged, current_exe_name, compiled_exe_path
+        if not name:
+            self.camo_status.setText("Camuflaje desactivado. La app se ejecuta con "
+                                     f"el nombre «{current_exe_name()}».")
+            return
+        if not compiled_exe_path():
+            self.camo_status.setText(
+                "⚠️ No se encontró ShortcutStudio.exe compilado. "
+                "Primero compila la app con PyInstaller para poder usar el camuflaje.")
+            return
+        if is_camouflaged(name):
+            self.camo_status.setText(
+                f"✅ Activado — el proceso actual aparece como «{name}» "
+                f"(se relanzó automáticamente al guardar).")
+        else:
+            self.camo_status.setText(
+                f"Pendiente de aplicar. Haz clic en «Sí» cuando se pregunte "
+                f"para relanzar como «{name}».")
 
     # ---------- iconos por defecto ----------
     def _icon_row(self, prefix: str, description: str) -> QWidget:
@@ -187,7 +249,7 @@ class SettingsPage(QWidget):
     def _open_folder(path) -> None:
         path = str(path)
         if sys.platform.startswith("win"):
-            os.startfile(path)  # noqa: S606 - abrir el explorador en una ruta propia de la app
+            os.startfile(path)
         elif sys.platform == "darwin":
             subprocess.run(["open", path], check=False)
         else:

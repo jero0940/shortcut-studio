@@ -27,6 +27,22 @@ def main() -> int:
     setup_logging(config.LOGS_DIR)
     sys.excepthook = _excepthook
 
+    # --- camuflaje (antes de crear la ventana) ---
+    from app.core.camouflage import apply_camouflage, is_camouflaged
+    try:
+        settings_camo = SettingsStore(config.SETTINGS_FILE)
+        settings_camo.load()
+        camo_name = settings_camo.get("camouflage_name", "")
+        if camo_name and not is_camouflaged(camo_name):
+            log.info("Aplicando camuflaje como «%s»", camo_name)
+            if apply_camouflage(camo_name):
+                # La copia camuflada se lanzó. Salir de este proceso.
+                log.info("Relanzado como %s — saliendo", camo_name)
+                return 0
+    except Exception:
+        log.exception("Error al intentar camuflaje")
+
+    # --- creación normal de la ventana ---
     app = QApplication(sys.argv)
     app.setApplicationName(config.APP_NAME)
     app.setApplicationVersion(config.VERSION)
