@@ -36,10 +36,18 @@ no oculta nada del Administrador de tareas y no crea arranque automático.
 *Creación de accesos con buscador y selector de iconos*
 
 ![Lista de perfiles](assets/screenshot_profiles.png)
-*Perfiles guardados con acciones de editar/abrir/eliminar*
+*Perfiles guardados con acciones de abrir/editar/eliminar*
 
 ![Ajustes y camuflaje](assets/screenshot_settings.png)
 *Configuración de iconos, camuflaje de procesos y datos*
+
+Las capturas se regeneran con `capture_screenshots.py`, que renderiza la
+interfaz real con la plataforma gráfica de Windows y usa datos temporales
+(sin tocar los perfiles ni los ajustes del usuario):
+
+```powershell
+.venv\Scripts\python.exe capture_screenshots.py
+```
 
 ## 3. Arquitectura
 

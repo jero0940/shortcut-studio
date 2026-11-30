@@ -14,6 +14,7 @@ DANGER = "#111111"
 DARK_THEME = f"""
 * {{ color: {TEXT}; font-size: 13px; }}
 QWidget {{ background-color: {BG}; }}
+QLabel {{ background: transparent; }}
 QMainWindow, QDialog {{ background-color: {BG}; }}
 
 #Sidebar {{ background-color: {PANEL}; border-right: 1px solid {BORDER}; }}
